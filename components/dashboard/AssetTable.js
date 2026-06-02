@@ -286,7 +286,7 @@ export default function AssetTable({ assets, onSelect, type }) {
         ))}
       </div>
       
-      <div style={{ flex: 1, overflowY: "auto" }}>
+      <div style={{ flex: 1, overflow: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead style={{ position: "sticky", top: 0, background: "var(--bg-surface)", zIndex: 10 }}>
             <tr>

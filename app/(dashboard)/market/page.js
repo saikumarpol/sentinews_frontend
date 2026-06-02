@@ -7,7 +7,7 @@ import { getStockLogoUrl, getStockLogoClearbitUrl } from "@/lib/logo-utils";
 import { Search } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, BarChart, Bar, Cell } from "recharts";
 import { FaFire, FaNewspaper, FaCalendarAlt, FaBuilding, FaInfoCircle } from "react-icons/fa";
-import { FiTrendingUp as TrendingUp, FiTrendingDown as TrendingDown, FiActivity, FiArrowRight } from "react-icons/fi";
+import { FiTrendingUp as TrendingUp, FiTrendingDown as TrendingDown, FiActivity, FiArrowRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import LoadingScreen from "@/components/layout/LoadingScreen";
 import './MarketFeed.css';
 
@@ -745,7 +745,8 @@ export default function MarketFeedPage() {
   const [expandedEvent, setExpandedEvent] = useState(null);
   const [visibleEventsCount, setVisibleEventsCount] = useState(4);
   const [visibleMoversCount, setVisibleMoversCount] = useState(4);
-  const [visibleTrendingCount, setVisibleTrendingCount] = useState(20);
+  const [isTrendingPaginated, setIsTrendingPaginated] = useState(false);
+  const [trendingPage, setTrendingPage] = useState(1);
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -754,6 +755,14 @@ export default function MarketFeedPage() {
   const [selectedStockForModal, setSelectedStockForModal] = useState(null);
 
   const router = useRouter();
+  const trendingSectionRef = useRef(null);
+
+  const handleTrendingPageChange = (page) => {
+    setTrendingPage(page);
+    if (trendingSectionRef.current) {
+      trendingSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   useEffect(() => {
     if (showComingSoon) {
@@ -1294,7 +1303,7 @@ export default function MarketFeedPage() {
         </section>
 
         {/* All Trending News */}
-        <section className="feed-section">
+        <section className="feed-section" ref={trendingSectionRef}>
           <div className="feed-section-header">
             <h2>
               <FiActivity style={{ marginRight: "10px", color: "var(--neon-light-blue)", verticalAlign: "middle" }} />
@@ -1303,18 +1312,90 @@ export default function MarketFeedPage() {
             <span className="section-subtitle">Sorted by relevance and recent sentiment score</span>
           </div>
           <div className="trending-grid-new">
-            {rest.slice(0, visibleTrendingCount).map((item, idx) => (
+            {(isTrendingPaginated 
+              ? rest.slice((trendingPage - 1) * 20, trendingPage * 20)
+              : rest.slice(0, 20)
+            ).map((item, idx) => (
               <NewsCard key={item.id || idx} item={item} onViewStock={handleViewStock} />
             ))}
           </div>
-          {rest.length > visibleTrendingCount && (
+          
+          {!isTrendingPaginated && rest.length > 20 && (
             <div style={{ display: "flex", justifyContent: "center", marginTop: "24px" }}>
               <button 
                 className="read-more-btn"
-                onClick={() => setVisibleTrendingCount(rest.length)}
+                onClick={() => {
+                  setIsTrendingPaginated(true);
+                  setTrendingPage(1);
+                }}
               >
                 Read More All Trending News
               </button>
+            </div>
+          )}
+
+          {isTrendingPaginated && (
+            <div className="news-pagination-wrapper">
+              <div className="news-pagination-controls">
+                <button 
+                  className="news-pagination-btn" 
+                  disabled={trendingPage === 1}
+                  onClick={() => handleTrendingPageChange(trendingPage - 1)}
+                >
+                  <FiChevronLeft /> Prev
+                </button>
+
+                {(() => {
+                  const totalPages = Math.ceil(rest.length / 20);
+                  const pages = [];
+                  if (totalPages <= 5) {
+                    for (let i = 1; i <= totalPages; i++) pages.push(i);
+                  } else {
+                    if (trendingPage <= 3) {
+                      pages.push(1, 2, 3, 4, "...", totalPages);
+                    } else if (trendingPage >= totalPages - 2) {
+                      pages.push(1, "...", totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+                    } else {
+                      pages.push(1, "...", trendingPage - 1, trendingPage, trendingPage + 1, "...", totalPages);
+                    }
+                  }
+                  return pages.map((p, idx) => (
+                    p === "..." ? (
+                      <span key={`dots-${idx}`} className="news-pagination-dots">...</span>
+                    ) : (
+                      <button
+                        key={p}
+                        className={`news-pagination-btn ${trendingPage === p ? "active" : ""}`}
+                        onClick={() => handleTrendingPageChange(p)}
+                      >
+                        {p}
+                      </button>
+                    )
+                  ));
+                })()}
+
+                <button 
+                  className="news-pagination-btn" 
+                  disabled={trendingPage === Math.ceil(rest.length / 20)}
+                  onClick={() => handleTrendingPageChange(trendingPage + 1)}
+                >
+                  Next <FiChevronRight />
+                </button>
+              </div>
+
+              <div className="news-pagination-actions">
+                <button 
+                  className="news-pagination-collapse-btn" 
+                  onClick={() => {
+                    setIsTrendingPaginated(false);
+                    if (trendingSectionRef.current) {
+                      trendingSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
+                  }}
+                >
+                  Show Less
+                </button>
+              </div>
             </div>
           )}
         </section>

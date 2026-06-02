@@ -1376,3 +1376,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* News Impact Engine responsive scrolling */
+@media (max-width: 992px) {
+  .pmi-news-impact-table {
+    min-width: 1000px;
+  }
+}

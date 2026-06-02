@@ -651,7 +651,7 @@ export default function PreMarketIntelPage() {
             <h2>11. News Impact Engine</h2>
           </div>
           <div className="pmi-table-container">
-            <table className="pmi-table">
+            <table className="pmi-table pmi-news-impact-table">
               <thead>
                 <tr>
                   <th>Headline News</th>

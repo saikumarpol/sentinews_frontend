@@ -66,15 +66,156 @@ export default function DashboardGrid({ data, type = "commodities" }) {
   const [livePrice, setLivePrice] = useState(null);
   const [flashClass, setFlashClass] = useState("");
 
+  // Filter assets based on type
+  const filteredAssets = React.useMemo(() => {
+    if (!data?.snapshot) return [];
+    let assets = [];
+    if (type === "commodities") assets = data.snapshot.commodities || [];
+    else if (type === "indices") assets = data.snapshot.indices || [];
+    else if (type === "currencies") assets = data.snapshot.currencies || [];
+
+    return assets.map(asset => {
+      let tvSymbol = asset.symbol;
+      if (type === "commodities" || asset.kind === "COMM" || asset.category === "Commodity") {
+        const commMap = {
+          "GC=F": "TVC:GOLD", 
+          "CL=F": "TVC:USOIL", 
+          "SI=F": "TVC:SILVER", 
+          "HG=F": "CAPITALCOM:COPPER",
+          "NG=F": "NYMEX:NG1!", 
+          "PL=F": "CAPITALCOM:PLATINUM", 
+          "PA=F": "CAPITALCOM:PALLADIUM", 
+          "RB=F": "NYMEX:RB1!",
+          "ZN=F": "CAPITALCOM:ZINC",
+          "PB=F": "CAPITALCOM:LEAD",
+          "NI=F": "CAPITALCOM:NICKEL",
+          "SRU=F": "TVC:RUBBER",
+          "GJS=F": "NCDEX:GUARSEED101!",
+          "MENTHA-F": "MCX:MENTHAOIL1!",
+          "KAPAS.NS": "NCDEX:KAPAS1!",
+          "GOLDPETAL": "MCX:GOLDPETAL1!",
+          "BZ=F": "TVC:UKOIL",
+          "HO=F": "NYMEX:HO1!",
+          "ALI=F": "CAPITALCOM:ALUMINUM",
+          "ZW=F": "CAPITALCOM:WHEAT",
+          "ZC=F": "CAPITALCOM:CORN",
+          "ZS=F": "CAPITALCOM:SOYBEANS",
+          "SB=F": "CAPITALCOM:SUGAR",
+          "KC=F": "CAPITALCOM:COFFEE",
+          "CT=F": "CAPITALCOM:COTTON",
+          "CC=F": "CAPITALCOM:COCOA",
+        };
+        tvSymbol = commMap[asset.symbol] || asset.symbol.replace("=F", "");
+      } else if (type === "currencies" || asset.kind === "FX" || asset.kind === "FOREX" || asset.category === "Currencies") {
+        const curMap = {
+          "USDINR=X": "FX_IDC:USDINR", 
+          "EURUSD=X": "FX:EURUSD", 
+          "GBPUSD=X": "FX:GBPUSD", 
+          "USDJPY=X": "FX:USDJPY",
+          "EURCHF=X": "FX:EURCHF",
+          "EURINR=X": "FX_IDC:EURINR", 
+          "GBPINR=X": "FX_IDC:GBPINR", 
+          "AUDUSD=X": "FX:AUDUSD",
+          "USDCAD=X": "FX:USDCAD",
+          "USDCHF=X": "FX:USDCHF", 
+          "NZDUSD=X": "FX:NZDUSD",
+          "GBPEUR=X": "FX:GBPEUR",
+          "USDINR=F": "FX_IDC:USDINR",
+          "EURUSD=F": "FX:EURUSD",
+          "GBPUSD=F": "FX:GBPUSD",
+          "JPY=F": "FX:USDJPY",
+          "AUD=F": "FX:AUDUSD",
+          "CAD=F": "FX:USDCAD",
+        };
+        tvSymbol = curMap[asset.symbol] || asset.symbol.replace("=X", "").replace("=F", "");
+      } else if (type === "indices" || asset.kind === "INDEX" || asset.category === "Indices") {
+        const indexMap = {
+          "^NSEI": "TVC:NIFTY", 
+          "^BSESN": "TVC:SENSEX", 
+          "^NSEBANK": "TVC:BANKNIFTY", 
+          "^CNXIT": "NSE:NIFTYIT",
+          "^GSPC": "CAPITALCOM:US500", 
+          "^DJI": "CAPITALCOM:US30", 
+          "^IXIC": "CAPITALCOM:US100", 
+          "^NDX": "CAPITALCOM:US100",
+          "^FTSE": "CAPITALCOM:UK100", 
+          "^N225": "CAPITALCOM:JP225", 
+          "^HSI": "CAPITALCOM:HK33",
+          "^GDAXI": "CAPITALCOM:DE40",
+          "^FCHI": "CAPITALCOM:FRA40",
+          "^IBEX": "TVC:IBEX35",
+          "^FTSEA50": "CAPITALCOM:CN50",
+          "URTH": "AMEX:URTH",
+          "NIFTY_F1.NS": "TVC:NIFTY",
+          "BANKNIFTY_F1.NS": "TVC:BANKNIFTY",
+          "ES=F": "CAPITALCOM:US500",
+          "NQ=F": "CAPITALCOM:US100",
+          "YM=F": "CAPITALCOM:US30",
+          "^VIX": "TVC:VIX",
+        };
+        tvSymbol = indexMap[asset.symbol] || asset.symbol.replace("^", "");
+      }
+      return { ...asset, tvSymbol };
+    });
+  }, [data, type]);
+
+  const displayAssets = React.useMemo(() => {
+    return filteredAssets.map(asset => {
+      if (selectedAsset && asset.symbol === selectedAsset.symbol && livePrice) {
+        const prevClose = asset.price - (asset.day_change || 0);
+        const dayChange = Number((livePrice - prevClose).toFixed(4));
+        const dayPct = prevClose ? Number(((livePrice - prevClose) / prevClose * 100).toFixed(4)) : asset.day_pct;
+        
+        return {
+          ...asset,
+          price: livePrice,
+          day_change: dayChange,
+          day_pct: dayPct
+        };
+      }
+      return asset;
+    });
+  }, [filteredAssets, selectedAsset?.symbol, livePrice]);
+
   React.useEffect(() => {
     setLiveHistory(history);
   }, [history]);
 
+  // Synchronize selectedAsset with new data from filteredAssets on 30-second API reload
+  React.useEffect(() => {
+    if (selectedAsset) {
+      const updated = filteredAssets.find(a => a.symbol === selectedAsset.symbol);
+      if (updated) {
+        setSelectedAsset(prev => {
+          if (!prev) return prev;
+          if (prev.price === updated.price && prev.day_change === updated.day_change && prev.day_pct === updated.day_pct) {
+            return prev;
+          }
+          return {
+            ...prev,
+            ...updated
+          };
+        });
+      }
+    }
+  }, [filteredAssets, selectedAsset?.symbol]);
+
+  // Update livePrice and liveHistory last point when selectedAsset.price changes (e.g. from 30-second API update)
   React.useEffect(() => {
     if (selectedAsset?.price) {
       setLivePrice(selectedAsset.price);
+      setLiveHistory(prev => {
+        if (!prev || prev.length === 0) return prev;
+        const next = [...prev];
+        const lastIdx = next.length - 1;
+        next[lastIdx] = {
+          ...next[lastIdx],
+          close: selectedAsset.price
+        };
+        return next;
+      });
     }
-  }, [selectedAsset]);
+  }, [selectedAsset?.price]);
 
   React.useEffect(() => {
     if (!liveHistory || liveHistory.length === 0) return;
@@ -113,7 +254,9 @@ export default function DashboardGrid({ data, type = "commodities" }) {
     if (!selectedAsset) return;
     let active = true;
     const loadHistory = async () => {
-      setChartLoading(true);
+      if (history.length === 0) {
+        setChartLoading(true);
+      }
       try {
         const res = await fetchStockHistory(selectedAsset.symbol, range);
         if (active) {
@@ -127,7 +270,9 @@ export default function DashboardGrid({ data, type = "commodities" }) {
     };
     loadHistory();
     return () => { active = false; };
-  }, [range, selectedAsset]);
+  }, [range, selectedAsset?.symbol]);
+
+
 
   const onLayoutChange = (newLayout) => {
     // Layout is static
@@ -222,98 +367,7 @@ export default function DashboardGrid({ data, type = "commodities" }) {
     setShowChart(true);
   };
 
-  // Filter assets based on type
-  const filteredAssets = React.useMemo(() => {
-    if (!data?.snapshot) return [];
-    let assets = [];
-    if (type === "commodities") assets = data.snapshot.commodities || [];
-    else if (type === "indices") assets = data.snapshot.indices || [];
-    else if (type === "currencies") assets = data.snapshot.currencies || [];
 
-    return assets.map(asset => {
-      let tvSymbol = asset.symbol;
-      if (type === "commodities" || asset.kind === "COMM" || asset.category === "Commodity") {
-        const commMap = {
-          "GC=F": "TVC:GOLD", 
-          "CL=F": "TVC:USOIL", 
-          "SI=F": "TVC:SILVER", 
-          "HG=F": "CAPITALCOM:COPPER",
-          "NG=F": "NYMEX:NG1!", 
-          "PL=F": "CAPITALCOM:PLATINUM", 
-          "PA=F": "CAPITALCOM:PALLADIUM", 
-          "RB=F": "NYMEX:RB1!",
-          "ZN=F": "CAPITALCOM:ZINC",
-          "PB=F": "CAPITALCOM:LEAD",
-          "NI=F": "CAPITALCOM:NICKEL",
-          "SRU=F": "TVC:RUBBER",
-          "GJS=F": "NCDEX:GUARSEED101!",
-          "MENTHA-F": "MCX:MENTHAOIL1!",
-          "KAPAS.NS": "NCDEX:KAPAS1!",
-          "GOLDPETAL": "MCX:GOLDPETAL1!",
-          "BZ=F": "TVC:UKOIL",
-          "HO=F": "NYMEX:HO1!",
-          "ALI=F": "CAPITALCOM:ALUMINUM",
-          "ZW=F": "CAPITALCOM:WHEAT",
-          "ZC=F": "CAPITALCOM:CORN",
-          "ZS=F": "CAPITALCOM:SOYBEANS",
-          "SB=F": "CAPITALCOM:SUGAR",
-          "KC=F": "CAPITALCOM:COFFEE",
-          "CT=F": "CAPITALCOM:COTTON",
-          "CC=F": "CAPITALCOM:COCOA",
-        };
-        tvSymbol = commMap[asset.symbol] || asset.symbol.replace("=F", "");
-      } else if (type === "currencies" || asset.kind === "FX" || asset.kind === "FOREX" || asset.category === "Currencies") {
-        const curMap = {
-          "USDINR=X": "FX_IDC:USDINR", 
-          "EURUSD=X": "FX:EURUSD", 
-          "GBPUSD=X": "FX:GBPUSD", 
-          "USDJPY=X": "FX:USDJPY",
-          "EURCHF=X": "FX:EURCHF",
-          "EURINR=X": "FX_IDC:EURINR", 
-          "GBPINR=X": "FX_IDC:GBPINR", 
-          "AUDUSD=X": "FX:AUDUSD",
-          "USDCAD=X": "FX:USDCAD",
-          "USDCHF=X": "FX:USDCHF", 
-          "NZDUSD=X": "FX:NZDUSD",
-          "GBPEUR=X": "FX:GBPEUR",
-          "USDINR=F": "FX_IDC:USDINR",
-          "EURUSD=F": "FX:EURUSD",
-          "GBPUSD=F": "FX:GBPUSD",
-          "JPY=F": "FX:USDJPY",
-          "AUD=F": "FX:AUDUSD",
-          "CAD=F": "FX:USDCAD",
-        };
-        tvSymbol = curMap[asset.symbol] || asset.symbol.replace("=X", "").replace("=F", "");
-      } else if (type === "indices" || asset.kind === "INDEX" || asset.category === "Indices") {
-        const indexMap = {
-          "^NSEI": "TVC:NIFTY", 
-          "^BSESN": "TVC:SENSEX", 
-          "^NSEBANK": "TVC:BANKNIFTY", 
-          "^CNXIT": "NSE:NIFTYIT",
-          "^GSPC": "CAPITALCOM:US500", 
-          "^DJI": "CAPITALCOM:US30", 
-          "^IXIC": "CAPITALCOM:US100", 
-          "^NDX": "CAPITALCOM:US100",
-          "^FTSE": "CAPITALCOM:UK100", 
-          "^N225": "CAPITALCOM:JP225", 
-          "^HSI": "CAPITALCOM:HK33",
-          "^GDAXI": "CAPITALCOM:DE40",
-          "^FCHI": "CAPITALCOM:FRA40",
-          "^IBEX": "TVC:IBEX35",
-          "^FTSEA50": "CAPITALCOM:CN50",
-          "URTH": "AMEX:URTH",
-          "NIFTY_F1.NS": "TVC:NIFTY",
-          "BANKNIFTY_F1.NS": "TVC:BANKNIFTY",
-          "ES=F": "CAPITALCOM:US500",
-          "NQ=F": "CAPITALCOM:US100",
-          "YM=F": "CAPITALCOM:US30",
-          "^VIX": "TVC:VIX",
-        };
-        tvSymbol = indexMap[asset.symbol] || asset.symbol.replace("^", "");
-      }
-      return { ...asset, tvSymbol };
-    });
-  }, [data, type]);
 
 
   // Floating Chart Drag Logic
@@ -369,6 +423,12 @@ export default function DashboardGrid({ data, type = "commodities" }) {
     }
   };
 
+  const handleCloseChart = () => {
+    setShowChart(false);
+    setSelectedAsset(null);
+    setLivePrice(null);
+  };
+
   const pageTitle = type === "commodities" ? "Commodities" : type === "indices" ? "Global Indices" : "Currencies";
   const PageIcon = type === "commodities" ? FiBarChart2 : type === "indices" ? FiActivity : FiTrendingUp;
 
@@ -377,7 +437,7 @@ export default function DashboardGrid({ data, type = "commodities" }) {
       {/* Column 1: Assets List */}
       <div className="terminal-column assets-column">
         <WidgetWrapper title={pageTitle} icon={PageIcon} id="assets">
-          <AssetTable assets={filteredAssets} type={type} onSelect={handleAssetSelect} />
+          <AssetTable assets={displayAssets} type={type} onSelect={handleAssetSelect} />
         </WidgetWrapper>
       </div>
 
@@ -436,7 +496,7 @@ export default function DashboardGrid({ data, type = "commodities" }) {
               alignItems: "center",
               justifyContent: "center"
             }} 
-            onClick={() => setShowChart(false)}
+            onClick={handleCloseChart}
           >
             <div 
               className="chart-modal-content"
@@ -470,7 +530,7 @@ export default function DashboardGrid({ data, type = "commodities" }) {
                   {selectedAsset.name} Terminal Analysis
                 </div>
                 <button 
-                  onClick={() => setShowChart(false)}
+                  onClick={handleCloseChart}
                   style={{ background: "none", border: "none", color: popupSubtextColor, cursor: "pointer", padding: "4px" }}
                 >
                   <FiX size={20} />
@@ -479,7 +539,7 @@ export default function DashboardGrid({ data, type = "commodities" }) {
               
               <div style={{ flex: 1, position: "relative", padding: "20px", display: "flex", flexDirection: "column", height: "calc(100% - 48px)" }}>
                 {/* Price and Range Selectors */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
                   <div>
                     <span style={{ 
                       fontSize: "1.6rem", 

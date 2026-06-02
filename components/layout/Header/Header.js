@@ -53,7 +53,7 @@ export default function Header() {
       <header className={`app-header ${sidebarExpanded ? "expanded" : ""}`}>
         <div className="sidebar-brand-section">
           <Link href="/market" className="app-logo" title="Sentinews">
-            <TrendingUp size={22} />
+            <img src="/logo.jpg" alt="Sentinews Logo" className="app-logo-img" />
             <span>Sentinews</span>
           </Link>
         </div>

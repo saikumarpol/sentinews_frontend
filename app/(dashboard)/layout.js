@@ -106,7 +106,7 @@ export default function DashboardLayout({ children }) {
         >
           <div className="sidebar-brand-section">
             <Link href="/market" className="app-logo" title="Sentinews">
-              <strong className="logo-sn-badge">SN</strong>
+              <img src="/logo.jpg" alt="Sentinews Logo" className="app-logo-img" />
               <span>Sentinews</span>
             </Link>
           </div>
